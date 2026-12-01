@@ -8,6 +8,7 @@ import {
 } from "../google-apis";
 import {
   CALENDAR_READ_SCOPE,
+  getGoogleRedirectUri,
   READONLY_SCOPES,
   YOUTUBE_READ_SCOPE,
 } from "../google-auth";
@@ -234,5 +235,35 @@ test("searchYouTubeVideo resolves videoId and title using youtube.readonly", asy
     });
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("getGoogleRedirectUri ignores localhost env override when running on Vercel domain", () => {
+  const prevRedirect = process.env.GOOGLE_REDIRECT_URI;
+  const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
+  process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+
+  try {
+    const prodReq = {
+      nextUrl: new URL("https://ultron-weld-alpha.vercel.app/api/auth/google"),
+    } as unknown as import("next/server").NextRequest;
+    assert.equal(
+      getGoogleRedirectUri(prodReq),
+      "https://ultron-weld-alpha.vercel.app/api/auth/google/callback"
+    );
+
+    const localReq = {
+      nextUrl: new URL("http://localhost:3000/api/auth/google"),
+    } as unknown as import("next/server").NextRequest;
+    assert.equal(
+      getGoogleRedirectUri(localReq),
+      "http://localhost:3000/api/auth/google/callback"
+    );
+  } finally {
+    if (prevRedirect === undefined) delete process.env.GOOGLE_REDIRECT_URI;
+    else process.env.GOOGLE_REDIRECT_URI = prevRedirect;
+    if (prevAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
   }
 });

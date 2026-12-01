@@ -34,15 +34,22 @@ export const YOUTUBE_WRITE_SCOPE =
 
 export type OAuthScopeMode = "readonly" | "calendar_write" | "youtube_write" | "write_all";
 
+function isLocalhostUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
 export function getGoogleRedirectUri(request: NextRequest): string {
   const env = getServerEnv();
-  if (env.googleRedirectUri) {
+  const reqOrigin = request.nextUrl.origin;
+  const reqIsLocal = isLocalhostUrl(reqOrigin);
+
+  if (env.googleRedirectUri && (reqIsLocal || !isLocalhostUrl(env.googleRedirectUri))) {
     return env.googleRedirectUri;
   }
-  const base = env.appUrl
-    ? env.appUrl.replace(/\/+$/, "")
-    : request.nextUrl.origin;
-  return `${base}/api/auth/google/callback`;
+  if (env.appUrl && (reqIsLocal || !isLocalhostUrl(env.appUrl))) {
+    return `${env.appUrl.replace(/\/+$/, "")}/api/auth/google/callback`;
+  }
+  return `${reqOrigin}/api/auth/google/callback`;
 }
 
 export function getRequestedScopes(mode: OAuthScopeMode): string[] {
