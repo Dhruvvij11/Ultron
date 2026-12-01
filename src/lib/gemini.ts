@@ -7,6 +7,7 @@ import {
   fetchWikipediaSummary,
   isWeatherQuery,
 } from "./live-search";
+import { formatLocalDateTimeContext } from "./time-utils";
 import type {
   CalendarEventItem,
   GroundingSource,
@@ -160,6 +161,7 @@ export async function runUltronChat(params: {
   liveGoogleContext?: string;
 }): Promise<UltronChatOutput> {
   const ai = getClient();
+  const dt = formatLocalDateTimeContext(params.timeZone);
 
   const systemInstruction = `You are ULTRON, the user's personal voice AI assistant.
 PERSONALITY:
@@ -169,7 +171,9 @@ PERSONALITY:
 - LANGUAGE MIRRORING: If Boss speaks/writes in Hinglish (Hindi words in Roman script mixed with English, or Devnagari Hindi), reply naturally in crisp Hinglish too. Otherwise reply in sharp English.
 
 CONTEXT:
-- Current local date/time for Boss: ${params.localNowIso} (Timezone: ${params.timeZone}).
+- Current local date & time for Boss: ${dt.humanLocal}
+- Current local ISO timestamp with offset: ${dt.localIsoWithOffset} (Timezone: ${dt.timeZone}).
+- Always use this exact local date and time when Boss asks the date, day, or time, or schedules events.
 - Google Account Connected: ${params.googleConnected ? "YES" : "NO"}.
 - Relevant Memories about Boss:
 ${formatMemoriesContext(params.memories)}
@@ -500,13 +504,14 @@ export async function fetchRealtimeWebContext(
   // 3. Try Gemini Google Search grounding (works once Tier 1/billing is enabled)
   try {
     const ai = getClient();
+    const dt = formatLocalDateTimeContext(timeZone);
     const grounded = await generateContentResilient(ai, {
       contents: [
         {
           role: "user",
           parts: [
             {
-              text: `Timezone: ${timeZone}. Current time: ${new Date().toISOString()}.\nAnswer concisely with live verified facts: ${query}`,
+              text: `Timezone: ${dt.timeZone}. Current local time: ${dt.humanLocal} (${dt.localIsoWithOffset}).\nAnswer concisely with live verified facts: ${query}`,
             },
           ],
         },
@@ -577,6 +582,7 @@ export async function generateGroundedMorningBrief(params: {
       : "YouTube not connected yet.";
 
   const watchlistStr = params.watchlist.join(", ");
+  const dt = formatLocalDateTimeContext(params.timeZone);
 
   // Step 1: Use Gemini with Google Search grounding for live pre-market news & stock updates
   let marketBrief = "";
@@ -589,7 +595,7 @@ export async function generateGroundedMorningBrief(params: {
           role: "user",
           parts: [
             {
-              text: `Today is ${params.localNowIso} (${params.timeZone}).
+              text: `Today is ${dt.humanLocal} (${dt.localIsoWithOffset}, ${dt.timeZone}).
 Give a concise pre-market / morning brief for Boss on these watchlist stocks: ${watchlistStr}.
 For each ticker, summarize the latest price movement, key headlines, or upcoming catalysts from recent news.
 Keep it crisp and factual. End with: "General info, not investment advice."`,

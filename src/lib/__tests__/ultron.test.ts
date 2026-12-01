@@ -12,6 +12,7 @@ import {
   isWeatherQuery,
   parseGoogleNewsRss,
 } from "../live-search";
+import { formatLocalDateTimeContext } from "../time-utils";
 import { extractWakeCommand } from "../voice-utils";
 
 test("encryptSession and decryptSession round-trip and reject tampering", () => {
@@ -139,4 +140,13 @@ test("live-search helpers detect weather/realtime queries and parse RSS", () => 
   assert.equal(items.length, 1);
   assert.equal(items[0].title, "Markets rally today - Reuters");
   assert.equal(items[0].url, "https://example.com/1");
+});
+
+test("formatLocalDateTimeContext formats local IST timestamp with +05:30 offset", () => {
+  const fixedUtc = new Date("2026-12-01T14:47:41.000Z"); // 20:17:41 IST
+  const ctx = formatLocalDateTimeContext("Asia/Kolkata", fixedUtc);
+  assert.equal(ctx.timeZone, "Asia/Kolkata");
+  assert.equal(ctx.localIsoWithOffset, "2026-12-01T20:17:41+05:30");
+  assert.ok(ctx.humanLocal.includes("2026"));
+  assert.ok(ctx.humanLocal.toLowerCase().includes("pm"));
 });
