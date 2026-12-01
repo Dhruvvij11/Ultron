@@ -97,8 +97,12 @@ export async function POST(request: NextRequest) {
         result = {
           ...result,
           reply: `Playing ${found.title}, Boss.`,
+          spokenReply: `Playing ${found.title}, Boss.`,
         };
       } else {
+        const msg = session
+          ? `Ready to open YouTube search for ${q}, Boss.`
+          : `Opening YouTube search for ${q}, Boss. Connect Google for instant auto-play right inside Ultron.`;
         mediaAction = {
           platform: "youtube",
           query: q,
@@ -107,9 +111,8 @@ export async function POST(request: NextRequest) {
         };
         result = {
           ...result,
-          reply: session
-            ? `Ready to open YouTube search for ${q}, Boss.`
-            : `Opening YouTube search for ${q}, Boss. Connect Google for instant auto-play right inside Ultron.`,
+          reply: msg,
+          spokenReply: msg,
         };
       }
     } else if (result.googleIntent === "web_search" && !preFetchedWebContext) {
@@ -276,6 +279,7 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       reply: result.reply,
+      spokenReply: result.spokenReply,
       language: result.language,
       memoryUpdates: result.memoryUpdates,
       calendarDraft,

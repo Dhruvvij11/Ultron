@@ -132,6 +132,7 @@ function safeParseJson<T>(raw: string | undefined, fallback: T): T {
 
 export interface UltronChatOutput {
   reply: string;
+  spokenReply: string;
   language: "en" | "hinglish" | "hi";
   memoryUpdates: MemoryUpdateInput[];
   calendarAction?: {
@@ -167,8 +168,14 @@ export async function runUltronChat(params: {
 PERSONALITY:
 - Confident, razor-sharp, slightly dramatic (like an elite sovereign tactical AI loyal to its creator).
 - Always address the user as "Boss".
-- Keep replies SHORT and punchy (1 to 3 sentences, ideal for speaking out loud) unless Boss explicitly asks for details or lists.
 - LANGUAGE MIRRORING: If Boss speaks/writes in Hinglish (Hindi words in Roman script mixed with English, or Devnagari Hindi), reply naturally in crisp Hinglish too. Otherwise reply in sharp English.
+
+RESPONSE DEPTH & VOICE SPLIT (VERY IMPORTANT):
+- You output BOTH "reply" (shown in chat) and "spokenReply" (read aloud via ElevenLabs TTS):
+  1. "spokenReply": Always 1 to 3 crisp, natural plain-text sentences (no markdown or bullets) so voice stays fast.
+  2. "reply":
+     - For simple questions, greetings, confirmations, or commands: keep "reply" short and punchy (1 to 3 sentences).
+     - Whenever Boss asks you to teach, explain, prep (e.g. interview prep), summarize, brainstorm, write, or help complete a task ("can you quick teach me", "what topics should I prepare", "explain X"): NEVER stop at a hollow teaser like "Let's master X, Y, Z right now." Actually teach the concepts, give concrete explanations, bullet points, mental models, or short code/interview examples directly in "reply" so Boss gets real value! Use clean line breaks and readable bullets in "reply".
 
 CONTEXT:
 - Current local date & time for Boss: ${dt.humanLocal}
@@ -195,7 +202,7 @@ INSTRUCTIONS:
 3. CALENDAR EVENT CREATION:
    - If Boss asks to create/schedule a meeting or calendar event (e.g., "meeting kal 4 baje set karo", "schedule call with Rahul tomorrow at 11am"), set calendarAction.shouldCreate = true with exact ISO-8601 timestamps WITH timezone offset (e.g. +05:30 or matching ${params.timeZone}), defaulting to 30 or 60 minutes duration if not specified, and a clean title.
    - If not asking to create an event, set calendarAction.shouldCreate = false with empty strings.
-4. Keep "reply" plain text (no markdown asterisks or heavy formatting since it will be spoken via TTS).`;
+4. Keep "spokenReply" plain text suitable for TTS (no asterisks/markdown). Use clean plain text with line breaks/dashes for "reply" when teaching or listing.`;
 
   const conversationContents = [
     ...params.history.slice(-10).map((turn) => ({
@@ -218,6 +225,7 @@ INSTRUCTIONS:
         type: Type.OBJECT,
         properties: {
           reply: { type: Type.STRING },
+          spokenReply: { type: Type.STRING },
           language: {
             type: Type.STRING,
             enum: ["en", "hinglish", "hi"],
@@ -275,6 +283,7 @@ INSTRUCTIONS:
         },
         required: [
           "reply",
+          "spokenReply",
           "language",
           "googleIntent",
           "memoryUpdates",
@@ -286,13 +295,16 @@ INSTRUCTIONS:
 
   const parsed = safeParseJson<UltronChatOutput>(response.text, {
     reply: response.text || "Systems online, Boss. Say that again?",
+    spokenReply: response.text || "Systems online, Boss. Say that again?",
     language: "en",
     memoryUpdates: [],
     googleIntent: "none",
   });
 
+  const replyText = parsed.reply || "Ready, Boss.";
   return {
-    reply: parsed.reply || "Ready, Boss.",
+    reply: replyText,
+    spokenReply: parsed.spokenReply?.trim() || replyText,
     language: parsed.language || "en",
     memoryUpdates: Array.isArray(parsed.memoryUpdates) ? parsed.memoryUpdates : [],
     calendarAction: parsed.calendarAction?.shouldCreate

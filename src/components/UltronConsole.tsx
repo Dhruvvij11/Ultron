@@ -276,7 +276,7 @@ export function UltronConsole() {
         if (data.mediaAction) {
           setActiveMedia(data.mediaAction);
         }
-        speakRef.current(data.reply, false);
+        speakRef.current(data.spokenReply || data.reply, false);
       } catch (err) {
         const errText =
           err instanceof Error
