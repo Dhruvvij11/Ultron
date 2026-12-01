@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  fetchRealtimeWebContext,
   generateYouTubeIdeasAndReplies,
   runUltronChat,
 } from "@/lib/gemini";
+import { isRealtimeWebQuery } from "@/lib/live-search";
 import {
   createCalendarEvent,
   fetchTodayCalendarEvents,
   fetchYouTubeOverview,
+  searchYouTubeVideo,
 } from "@/lib/google-apis";
 import {
   attachSessionCookie,
@@ -18,6 +21,7 @@ import type {
   DraftCalendarEvent,
   DraftYouTubeReply,
   MemoryItem,
+  PlayMediaAction,
 } from "@/lib/types";
 
 interface ChatRequestBody {
@@ -49,6 +53,11 @@ export async function POST(request: NextRequest) {
   const { session, refreshed } = await getValidGoogleSession();
 
   try {
+    // Pre-fetch live weather/news in 1 pass if the question clearly asks for real-time info
+    const preFetchedWebContext = isRealtimeWebQuery(message)
+      ? await fetchRealtimeWebContext(message, timeZone)
+      : undefined;
+
     let result = await runUltronChat({
       message,
       history,
@@ -56,15 +65,71 @@ export async function POST(request: NextRequest) {
       timeZone,
       localNowIso,
       googleConnected: Boolean(session),
+      liveGoogleContext: preFetchedWebContext,
     });
 
     let youtubeIdeas:
       | Array<{ title: string; hook: string; angle: string }>
       | undefined;
     let youtubeReplyDrafts: DraftYouTubeReply[] | undefined;
+    let mediaAction: PlayMediaAction | undefined;
 
-    // Fulfill live Google read intent if requested and connected
-    if (result.googleIntent !== "none") {
+    // Fulfill live Google read, YouTube playback, or web search intent if requested
+    if (result.googleIntent === "play_youtube") {
+      const q = (result.searchQuery || message).trim();
+      let found: { videoId: string; title: string; channelTitle: string } | null = null;
+      if (session) {
+        try {
+          found = await searchYouTubeVideo(session.accessToken, q);
+        } catch {
+          found = null;
+        }
+      }
+      if (found) {
+        mediaAction = {
+          platform: "youtube",
+          query: q,
+          videoId: found.videoId,
+          title: found.title,
+          channelTitle: found.channelTitle,
+          url: `https://www.youtube.com/watch?v=${found.videoId}`,
+        };
+        result = {
+          ...result,
+          reply: `Playing ${found.title}, Boss.`,
+        };
+      } else {
+        mediaAction = {
+          platform: "youtube",
+          query: q,
+          title: q,
+          url: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`,
+        };
+        result = {
+          ...result,
+          reply: session
+            ? `Ready to open YouTube search for ${q}, Boss.`
+            : `Opening YouTube search for ${q}, Boss. Connect Google for instant auto-play right inside Ultron.`,
+        };
+      }
+    } else if (result.googleIntent === "web_search" && !preFetchedWebContext) {
+      const webCtx = await fetchRealtimeWebContext(
+        result.searchQuery || message,
+        timeZone
+      );
+      result = await runUltronChat({
+        message,
+        history,
+        memories,
+        timeZone,
+        localNowIso,
+        googleConnected: Boolean(session),
+        liveGoogleContext: webCtx,
+      });
+    } else if (
+      result.googleIntent !== "none" &&
+      result.googleIntent !== "web_search"
+    ) {
       if (!session) {
         result = {
           ...result,
@@ -214,6 +279,7 @@ export async function POST(request: NextRequest) {
       language: result.language,
       memoryUpdates: result.memoryUpdates,
       calendarDraft,
+      mediaAction,
       youtubeIdeas,
       youtubeReplyDrafts,
     });

@@ -47,6 +47,15 @@ export interface DraftYouTubeReply {
   errorMessage?: string;
 }
 
+export interface PlayMediaAction {
+  platform: "youtube";
+  query: string;
+  videoId?: string;
+  title?: string;
+  channelTitle?: string;
+  url: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
@@ -55,6 +64,7 @@ export interface ChatMessage {
   language?: "en" | "hinglish" | "hi";
   savedMemories?: string[];
   calendarDraft?: DraftCalendarEvent;
+  mediaAction?: PlayMediaAction;
   youtubeIdeas?: Array<{
     title: string;
     hook: string;

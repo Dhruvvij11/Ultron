@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   const clipped = text.slice(0, 2200);
   const endpoint = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
     env.elevenLabsVoiceId
-  )}/stream?output_format=mp3_44100_128&optimize_streaming_latency=3`;
+  )}/stream?output_format=mp3_44100_128&optimize_streaming_latency=4`;
 
   try {
     const upstream = await fetch(endpoint, {
@@ -43,20 +43,27 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         text: clipped,
         model_id: env.elevenLabsModelId,
-        voice_settings: {
-          stability: 0.45,
-          similarity_boost: 0.82,
-          style: 0.35,
-          use_speaker_boost: true,
-        },
       }),
     });
 
     if (!upstream.ok || !upstream.body) {
       const errDetail = await upstream.text().catch(() => "");
+      let friendly = `ElevenLabs TTS failed (${upstream.status})`;
+      try {
+        const parsed = JSON.parse(errDetail) as {
+          detail?: { message?: string } | string;
+        };
+        if (typeof parsed.detail === "string") {
+          friendly = `ElevenLabs: ${parsed.detail}`;
+        } else if (parsed.detail?.message) {
+          friendly = `ElevenLabs: ${parsed.detail.message}`;
+        }
+      } catch {
+        // Keep generic message if non-JSON error
+      }
       return NextResponse.json(
         {
-          error: `ElevenLabs TTS failed (${upstream.status})`,
+          error: friendly,
           detail: errDetail.slice(0, 300),
         },
         { status: upstream.status || 502 }

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { fetchYouTubeOverview } from "@/lib/google-apis";
-import { attachSessionCookie, getValidGoogleSession } from "@/lib/google-auth";
+import { fetchYouTubeOverview, GoogleApiError } from "@/lib/google-apis";
+import {
+  attachSessionCookie,
+  getValidGoogleSession,
+  GOOGLE_SESSION_COOKIE,
+} from "@/lib/google-auth";
 
 export async function GET() {
   const { session, refreshed } = await getValidGoogleSession();
@@ -17,6 +21,17 @@ export async function GET() {
     if (refreshed) attachSessionCookie(response, session);
     return response;
   } catch (err) {
+    if (err instanceof GoogleApiError && err.status === 401) {
+      const response = NextResponse.json(
+        {
+          error: "Google session expired or revoked. Please reconnect Google.",
+          code: "TOKEN_REVOKED",
+        },
+        { status: 401 }
+      );
+      response.cookies.delete(GOOGLE_SESSION_COOKIE);
+      return response;
+    }
     return NextResponse.json(
       {
         error:

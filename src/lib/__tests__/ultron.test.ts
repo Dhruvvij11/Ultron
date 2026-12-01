@@ -6,6 +6,12 @@ import {
   type GoogleSessionData,
 } from "../session-crypto";
 import { mergeMemories, selectRelevantMemories } from "../memory-store";
+import {
+  extractCityFromWeatherQuery,
+  isRealtimeWebQuery,
+  isWeatherQuery,
+  parseGoogleNewsRss,
+} from "../live-search";
 import { extractWakeCommand } from "../voice-utils";
 
 test("encryptSession and decryptSession round-trip and reject tampering", () => {
@@ -117,4 +123,20 @@ test("extractWakeCommand parses wake phrase and trailing Hinglish/English comman
     detected: false,
     command: "",
   });
+});
+
+test("live-search helpers detect weather/realtime queries and parse RSS", () => {
+  assert.equal(isWeatherQuery("what is the weather in Mumbai today?"), true);
+  assert.equal(isWeatherQuery("set a meeting tomorrow"), false);
+  assert.equal(isRealtimeWebQuery("latest news on Nifty"), true);
+  assert.equal(extractCityFromWeatherQuery("weather in Mumbai today?"), "Mumbai");
+  assert.equal(extractCityFromWeatherQuery("what's the weather today"), null);
+
+  const sampleRss = `<rss><channel>
+    <item><title><![CDATA[Markets rally today - Reuters]]></title><link>https://example.com/1</link><pubDate>Tue, 01 Dec 2026</pubDate></item>
+  </channel></rss>`;
+  const items = parseGoogleNewsRss(sampleRss, 3);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, "Markets rally today - Reuters");
+  assert.equal(items[0].url, "https://example.com/1");
 });

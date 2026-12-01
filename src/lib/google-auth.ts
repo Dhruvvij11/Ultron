@@ -14,12 +14,17 @@ export { decryptSession, encryptSession };
 export const GOOGLE_SESSION_COOKIE = "ultron_google_session";
 export const GOOGLE_STATE_COOKIE = "ultron_oauth_state";
 
+export const YOUTUBE_READ_SCOPE =
+  "https://www.googleapis.com/auth/youtube.readonly";
+export const CALENDAR_READ_SCOPE =
+  "https://www.googleapis.com/auth/calendar.events.readonly";
+
 export const READONLY_SCOPES = [
   "openid",
   "email",
   "profile",
-  "https://www.googleapis.com/auth/youtube.readonly",
-  "https://www.googleapis.com/auth/calendar.readonly",
+  YOUTUBE_READ_SCOPE,
+  CALENDAR_READ_SCOPE,
 ] as const;
 
 export const CALENDAR_WRITE_SCOPE =
@@ -31,6 +36,9 @@ export type OAuthScopeMode = "readonly" | "calendar_write" | "youtube_write" | "
 
 export function getGoogleRedirectUri(request: NextRequest): string {
   const env = getServerEnv();
+  if (env.googleRedirectUri) {
+    return env.googleRedirectUri;
+  }
   const base = env.appUrl
     ? env.appUrl.replace(/\/+$/, "")
     : request.nextUrl.origin;
@@ -145,11 +153,12 @@ export function toGoogleAuthStatus(
     name: session?.name,
     scopes,
     hasCalendarRead:
+      scopes.includes(CALENDAR_READ_SCOPE) ||
       scopes.includes("https://www.googleapis.com/auth/calendar.readonly") ||
       scopes.includes(CALENDAR_WRITE_SCOPE),
     hasCalendarWrite: scopes.includes(CALENDAR_WRITE_SCOPE),
     hasYouTubeRead:
-      scopes.includes("https://www.googleapis.com/auth/youtube.readonly") ||
+      scopes.includes(YOUTUBE_READ_SCOPE) ||
       scopes.includes(YOUTUBE_WRITE_SCOPE),
     hasYouTubeWrite: scopes.includes(YOUTUBE_WRITE_SCOPE),
   };

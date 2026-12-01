@@ -20,6 +20,7 @@ import {
   Video,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { GoogleHubDrawer } from "@/components/GoogleHubDrawer";
 import { MeetingModeModal } from "@/components/MeetingModeModal";
@@ -43,6 +44,7 @@ import type {
   GoogleAuthStatus,
   MemoryItem,
   MemoryUpdateInput,
+  PlayMediaAction,
 } from "@/lib/types";
 
 interface ServiceStatus {
@@ -83,6 +85,7 @@ export function UltronConsole() {
   const [meetingOpen, setMeetingOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [googleOpen, setGoogleOpen] = useState(false);
+  const [activeMedia, setActiveMedia] = useState<PlayMediaAction | null>(null);
 
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -264,11 +267,15 @@ export function UltronConsole() {
           language: data.language,
           savedMemories: savedLabels.length > 0 ? savedLabels : undefined,
           calendarDraft: data.calendarDraft,
+          mediaAction: data.mediaAction,
           youtubeIdeas: data.youtubeIdeas,
           youtubeReplyDrafts: data.youtubeReplyDrafts,
         };
 
         setMessages((prev) => [...prev, assistantMsg]);
+        if (data.mediaAction) {
+          setActiveMedia(data.mediaAction);
+        }
         speakRef.current(data.reply, false);
       } catch (err) {
         const errText =
@@ -448,7 +455,7 @@ export function UltronConsole() {
                       : "text-amber-300"
                   }
                 >
-                  {services?.geminiConfigured ? "GEMINI 3.8" : "NO GEMINI KEY"}
+                  {services?.geminiConfigured ? "GEMINI FLASH" : "NO GEMINI KEY"}
                 </span>
                 <span>•</span>
                 <span
@@ -488,6 +495,16 @@ export function UltronConsole() {
               <span className="sm:hidden">Meeting</span>
             </button>
 
+            {authStatus?.configured && !authStatus?.connected && (
+              <a
+                href="/api/auth/google?mode=readonly"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ff3046] to-cyan-500 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_0_16px_rgba(255,48,70,0.3)] hover:brightness-110"
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span>Connect Google</span>
+              </a>
+            )}
+
             <button
               type="button"
               onClick={() => setGoogleOpen(true)}
@@ -498,7 +515,7 @@ export function UltronConsole() {
               }`}
             >
               <Video className="h-3.5 w-3.5" />
-              <span>{authStatus?.connected ? "Google Live" : "Google"}</span>
+              <span>{authStatus?.connected ? "Google Live" : "Google Hub"}</span>
             </button>
 
             <Link
@@ -659,6 +676,70 @@ export function UltronConsole() {
           </button>
         </form>
 
+        {/* Embedded YouTube Auto-Player */}
+        {activeMedia && (
+          <section className="glass-panel mb-4 overflow-hidden rounded-2xl border border-[#ff3046]/40">
+            <div className="flex items-center justify-between border-b border-white/10 bg-black/50 px-4 py-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Video className="h-4 w-4 shrink-0 text-[#ff3046]" />
+                <span className="truncate text-xs font-medium text-white">
+                  {activeMedia.title || activeMedia.query}
+                </span>
+                {activeMedia.channelTitle && (
+                  <span className="hidden sm:inline text-[11px] text-slate-400">
+                    • {activeMedia.channelTitle}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={activeMedia.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-400/25"
+                >
+                  Open in YouTube <ExternalLink className="h-3 w-3" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActiveMedia(null)}
+                  aria-label="Close player"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {activeMedia.videoId ? (
+              <div className="aspect-video w-full max-h-64 bg-black">
+                <iframe
+                  key={activeMedia.videoId}
+                  src={`https://www.youtube.com/embed/${activeMedia.videoId}?autoplay=1&rel=0`}
+                  title={activeMedia.title || "YouTube Player"}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full border-0"
+                />
+              </div>
+            ) : (
+              <div className="flex items-center justify-between px-4 py-3 text-xs text-slate-300">
+                <span>
+                  Connect Google in the top bar to stream songs right inside Ultron, or open YouTube directly:
+                </span>
+                <a
+                  href={activeMedia.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-[#ff3046] px-3 py-1.5 font-semibold text-white"
+                >
+                  Open YouTube
+                </a>
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Chat History Below */}
         <section className="glass-panel flex flex-1 flex-col rounded-2xl border border-white/10 overflow-hidden">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 bg-black/35">
@@ -778,6 +859,41 @@ export function UltronConsole() {
                             )}
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {/* Inline YouTube Song/Video Action */}
+                    {msg.mediaAction && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#ff3046]/35 bg-black/55 p-3 text-xs">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-white">
+                            {msg.mediaAction.title || msg.mediaAction.query}
+                          </p>
+                          {msg.mediaAction.channelTitle && (
+                            <p className="text-[11px] text-slate-400">
+                              {msg.mediaAction.channelTitle}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {msg.mediaAction.videoId && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveMedia(msg.mediaAction!)}
+                              className="rounded-lg bg-[#ff3046] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                            >
+                              Play Here
+                            </button>
+                          )}
+                          <a
+                            href={msg.mediaAction.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-2.5 py-1 text-[11px] text-cyan-200"
+                          >
+                            YouTube <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
                       </div>
                     )}
 

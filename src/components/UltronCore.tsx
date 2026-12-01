@@ -28,7 +28,7 @@ const STATE_LABELS: Record<CoreState, { label: string; sub: string; color: strin
   },
   thinking: {
     label: "ANALYZING",
-    sub: "GEMINI 3.8 FLASH",
+    sub: "GEMINI FLASH",
     color: "text-cyan-300",
   },
   speaking: {

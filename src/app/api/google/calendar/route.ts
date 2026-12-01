@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   createCalendarEvent,
   fetchTodayCalendarEvents,
+  GoogleApiError,
 } from "@/lib/google-apis";
 import {
   attachSessionCookie,
   CALENDAR_WRITE_SCOPE,
   getValidGoogleSession,
+  GOOGLE_SESSION_COOKIE,
   hasScope,
 } from "@/lib/google-auth";
 
@@ -31,6 +33,17 @@ export async function GET(request: NextRequest) {
     if (refreshed) attachSessionCookie(response, session);
     return response;
   } catch (err) {
+    if (err instanceof GoogleApiError && err.status === 401) {
+      const response = NextResponse.json(
+        {
+          error: "Google session expired or revoked. Please reconnect Google.",
+          code: "TOKEN_REVOKED",
+        },
+        { status: 401 }
+      );
+      response.cookies.delete(GOOGLE_SESSION_COOKIE);
+      return response;
+    }
     return NextResponse.json(
       {
         error:

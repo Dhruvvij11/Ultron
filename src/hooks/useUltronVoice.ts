@@ -429,12 +429,19 @@ export function useUltronVoice({
         });
 
         if (!res.ok || !res.body) {
+          const errJson = await res.json().catch(() => null) as {
+            error?: string;
+          } | null;
+          if (errJson?.error) {
+            setVoiceError(
+              `${errJson.error} (Using browser voice fallback.)`
+            );
+          }
           fallbackBrowserTts();
           return;
         }
 
         const audio = new Audio();
-        audio.crossOrigin = "anonymous";
         audioRef.current = audio;
 
         const attachAnalyser = () => {
@@ -509,6 +516,7 @@ export function useUltronVoice({
                   const reader = res.body!.getReader();
                   const queue: Uint8Array[] = [];
                   let streamDone = false;
+                  let playbackStarted = false;
 
                   const pumpNext = () => {
                     if (sourceBuffer.updating) return;
@@ -517,6 +525,11 @@ export function useUltronVoice({
                       const copy = new Uint8Array(chunk.byteLength);
                       copy.set(chunk);
                       sourceBuffer.appendBuffer(copy);
+                      if (!playbackStarted) {
+                        playbackStarted = true;
+                        attachAnalyser();
+                        audio.play().catch(() => {});
+                      }
                     } else if (
                       streamDone &&
                       mediaSource.readyState === "open"
@@ -530,9 +543,6 @@ export function useUltronVoice({
                   };
 
                   sourceBuffer.addEventListener("updateend", pumpNext);
-
-                  attachAnalyser();
-                  audio.play().catch(() => {});
 
                   while (true) {
                     const { done, value } = await reader.read();

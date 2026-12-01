@@ -6,6 +6,14 @@ import type {
   YouTubeVideoItem,
 } from "./types";
 
+export class GoogleApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function googleFetch<T>(
   url: string,
   accessToken: string,
@@ -23,7 +31,10 @@ async function googleFetch<T>(
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Google API error (${res.status}): ${errText}`);
+    throw new GoogleApiError(
+      res.status,
+      `Google API error (${res.status}): ${errText}`
+    );
   }
   return (await res.json()) as T;
 }
@@ -295,4 +306,38 @@ export async function postYouTubeCommentReply(
       }),
     }
   );
+}
+
+export async function searchYouTubeVideo(
+  accessToken: string,
+  query: string
+): Promise<{
+  videoId: string;
+  title: string;
+  channelTitle: string;
+} | null> {
+  const params = new URLSearchParams({
+    part: "snippet",
+    type: "video",
+    maxResults: "1",
+    q: query,
+  });
+  interface SearchResp {
+    items?: Array<{
+      id?: { videoId?: string };
+      snippet?: { title?: string; channelTitle?: string };
+    }>;
+  }
+  const data = await googleFetch<SearchResp>(
+    `https://www.googleapis.com/youtube/v3/search?${params.toString()}`,
+    accessToken
+  );
+  const first = data.items?.[0];
+  const videoId = first?.id?.videoId;
+  if (!videoId) return null;
+  return {
+    videoId,
+    title: first.snippet?.title || query,
+    channelTitle: first.snippet?.channelTitle || "YouTube",
+  };
 }
