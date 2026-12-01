@@ -17,7 +17,10 @@ export function getServerEnv() {
     sessionSecret: process.env.SESSION_SECRET?.trim() || "",
     tavilyApiKey: process.env.TAVILY_API_KEY?.trim() || "",
     serperApiKey: process.env.SERPER_API_KEY?.trim() || "",
-    appUrl: process.env.NEXT_PUBLIC_APP_URL?.trim() || "",
+    appUrl:
+      process.env.APP_URL?.trim() ||
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      "",
   };
 }
 

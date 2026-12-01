@@ -240,9 +240,9 @@ test("searchYouTubeVideo resolves videoId and title using youtube.readonly", asy
 
 test("getGoogleRedirectUri ignores localhost env override when running on Vercel domain", () => {
   const prevRedirect = process.env.GOOGLE_REDIRECT_URI;
-  const prevAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const prevAppUrl = process.env.APP_URL;
   process.env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
-  process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+  process.env.APP_URL = "http://localhost:3000";
 
   try {
     const prodReq = {
@@ -263,7 +263,7 @@ test("getGoogleRedirectUri ignores localhost env override when running on Vercel
   } finally {
     if (prevRedirect === undefined) delete process.env.GOOGLE_REDIRECT_URI;
     else process.env.GOOGLE_REDIRECT_URI = prevRedirect;
-    if (prevAppUrl === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
-    else process.env.NEXT_PUBLIC_APP_URL = prevAppUrl;
+    if (prevAppUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prevAppUrl;
   }
 });
